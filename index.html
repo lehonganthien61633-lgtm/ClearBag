@@ -158,33 +158,7 @@
                     </div>
                 </div>
             </div>
-                
-                <!-- Vùng chứa bảng cuộn độc lập -->
-                <div class="overflow-y-auto flex-1 bg-white relative">
-                    <table class="w-full text-left whitespace-nowrap md:whitespace-normal">
-                        <thead class="bg-gray-100 text-gray-600 text-xs md:text-sm uppercase tracking-wider sticky top-0 z-10 shadow-sm border-b">
-                            <tr>
-                                <th class="px-4 md:px-6 py-3 font-medium">Mã</th>
-                                <th class="px-4 md:px-6 py-3 font-medium">Loại</th>
-                                <th class="px-4 md:px-6 py-3 font-medium">Tên túi</th>
-                                <th class="px-4 md:px-6 py-3 font-medium hidden sm:table-cell">Thông tin Môn học</th>
-                                <th class="px-4 md:px-6 py-3 font-medium text-center">Thao tác</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tableBody" class="divide-y divide-gray-100 bg-white text-sm"></tbody>
-                    </table>
-                </div>
-                <!-- Chân trang phân trang -->
-                <div class="p-3 border-t border-gray-200 bg-gray-50 flex justify-between items-center text-sm shrink-0">
-                    <span id="pageInfo" class="text-gray-600 font-medium">Đang tải...</span>
-                    <div class="flex gap-2">
-                        <button onclick="app.prevPage()" id="btnPrev" class="w-8 h-8 flex items-center justify-center bg-white border border-gray-300 rounded hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm transition-colors"><i class="fa-solid fa-chevron-left"></i></button>
-                        <button onclick="app.nextPage()" id="btnNext" class="w-8 h-8 flex items-center justify-center bg-white border border-gray-300 rounded hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm transition-colors"><i class="fa-solid fa-chevron-right"></i></button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Subjects View (Read-only) -->
+                <!-- Subjects View (Read-only) -->
             <div id="view-subjects" class="hidden bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex-col h-full">
                 <div class="p-4 border-b border-gray-200 flex flex-wrap gap-2 md:gap-4 items-center bg-gray-50 shrink-0">
                     <label class="font-bold text-gray-700 text-sm md:text-base">Học Kỳ:</label>
@@ -389,6 +363,12 @@
                     </div>
                 </div>
             </form>
+            <div id="bulkDocActionBar" class="hidden mb-3 p-2.5 bg-orange-50 border border-orange-200 rounded-lg flex items-center justify-between gap-2 shrink-0">
+                <span class="text-xs md:text-sm font-semibold text-orange-800"><i class="fa-solid fa-check-double mr-1"></i>Đã chọn <span id="selectedDocCount">0</span> tài liệu</span>
+                <button type="button" onclick="app.prepareMoveSelectedDocuments()" class="px-3 py-1.5 bg-orange-500 text-white rounded-lg text-xs md:text-sm font-semibold hover:bg-orange-600 shadow-sm transition-colors">
+                    <i class="fa-solid fa-right-from-bracket mr-1"></i> Chuyển sang túi khác
+                </button>
+            </div>
 
             <!-- Khối danh sách tài liệu (Giới hạn hiển thị ~5 dòng) -->
             <div class="border rounded-lg no-scrollbar" style="max-height: 240px; overflow-y: auto;">
@@ -410,20 +390,31 @@
             </div>
         </div>
     </div>
-    <!-- Modal Chuyển Tài Liệu Sang Túi Khác -->
+    <!-- Modal Chuyển Tài Liệu Sang Túi Khác (Giao diện mới) -->
     <div id="moveDocModal" class="fixed inset-0 bg-black/60 z-[80] hidden flex items-center justify-center p-4">
-        <div class="bg-white rounded-xl shadow-2xl p-5 w-full max-w-sm flex flex-col">
-            <div class="flex justify-between items-center mb-4 border-b pb-2 shrink-0">
-                <h4 class="font-bold text-lg text-gray-800">Chọn túi đích đến</h4>
+        <div class="bg-white rounded-xl shadow-2xl p-5 w-full max-w-md flex flex-col max-h-[85vh]">
+            <div class="flex justify-between items-center mb-3 border-b pb-2 shrink-0">
+                <h4 class="font-bold text-lg text-gray-800"><i class="fa-solid fa-right-from-bracket text-orange-500 mr-2"></i>Chuyển tài liệu</h4>
                 <button onclick="document.getElementById('moveDocModal').classList.add('hidden')" class="text-gray-400 hover:text-gray-800 bg-gray-100 rounded-full w-8 h-8 flex items-center justify-center transition-colors"><i class="fa-solid fa-xmark"></i></button>
             </div>
-            <p class="text-sm text-gray-600 mb-3 font-medium">Bạn muốn chuyển tài liệu <strong id="moveDocNameDisplay" class="text-blue-700"></strong> sang túi nào?</p>
-            <select id="moveDocTargetBag" class="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500 text-sm mb-4 max-h-40 overflow-y-auto">
-                <!-- Các options sẽ render bằng JS -->
-            </select>
-            <div class="flex justify-end gap-2">
+
+            <div class="bg-blue-50 border border-blue-100 rounded-lg p-3 mb-3 shrink-0">
+                <div class="text-xs font-bold text-blue-800 uppercase mb-1">Tài liệu sẽ chuyển (<span id="moveDocCountDisplay">0</span>):</div>
+                <div id="moveDocListPreview" class="text-xs text-blue-900 max-h-20 overflow-y-auto space-y-1"></div>
+            </div>
+
+            <div class="relative mb-3 shrink-0">
+                <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-gray-400 text-sm"></i>
+                <input type="text" id="moveBagSearchInput" oninput="app.renderMoveTargetBags()" placeholder="Tìm túi đích theo tên, mã..." class="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-orange-500 text-sm">
+            </div>
+
+            <div id="moveTargetBagList" class="overflow-y-auto flex-1 space-y-2 pr-1 mb-4 border rounded-lg p-2 bg-gray-50 min-h-[160px]">
+                <!-- Danh sách túi đích render bằng JS -->
+            </div>
+
+            <div class="flex justify-end gap-2 pt-3 border-t shrink-0">
                 <button onclick="document.getElementById('moveDocModal').classList.add('hidden')" class="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-200">Hủy</button>
-                <button onclick="app.confirmMoveDocument()" class="px-4 py-2 bg-green-600 text-white rounded-lg text-sm font-medium hover:bg-green-700 shadow-sm"><i class="fa-solid fa-right-to-bracket mr-1"></i> Chuyển</button>
+                <button id="btnConfirmMoveDoc" onclick="app.confirmMoveDocument()" disabled class="px-4 py-2 bg-orange-500 text-white rounded-lg text-sm font-semibold hover:bg-orange-600 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"><i class="fa-solid fa-check mr-1"></i> Xác nhận chuyển</button>
             </div>
         </div>
     </div>
@@ -689,8 +680,7 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                 document.getElementById('groupModal').classList.add('hidden');
                 document.getElementById('newGroupName').value = '';
             }
-
-            renderGroupsModal() {
+             renderGroupsModal() {
                 const container = document.getElementById('groupListContainer');
                 if (this.groups.length === 0) {
                     container.innerHTML = `<p class="text-sm text-gray-500 italic text-center py-6">Chưa có mục nào. Hãy tạo mục mới ở trên.</p>`;
@@ -704,10 +694,21 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                                 <div class="font-bold text-gray-800 text-sm"><i class="fa-solid fa-folder text-amber-500 mr-1.5"></i>${g.name}</div>
                                 <div class="text-xs text-gray-500">${count} túi đang gom trong mục này</div>
                             </div>
-                            <button onclick="app.deleteGroup('${g.id}')" class="text-red-500 hover:bg-red-50 p-1.5 rounded" title="Xóa mục"><i class="fa-solid fa-trash-can"></i></button>
+                            <div class="flex items-center gap-1">
+                                <button onclick="app.renameGroup('${g.id}')" class="text-blue-500 hover:bg-blue-50 p-1.5 rounded" title="Đổi tên mục"><i class="fa-solid fa-pen"></i></button>
+                                <button onclick="app.deleteGroup('${g.id}')" class="text-red-500 hover:bg-red-50 p-1.5 rounded" title="Xóa mục"><i class="fa-solid fa-trash-can"></i></button>
+                            </div>
                         </div>
                     `;
                 }).join('');
+            }
+
+            async renameGroup(groupId) {
+                const group = this.groups.find(g => g.id === groupId);
+                if (!group) return;
+                const newName = prompt('Nhập tên mới cho mục:', group.name);
+                if (!newName || !newName.trim() || newName.trim() === group.name) return;
+                await set(ref(this.db, `clearbag_groups/${groupId}/name`), newName.trim());
             }
 
             async addGroup() {
@@ -732,6 +733,7 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
             getSystemFolders() {
                 return [
                     { id: 'CHUA_XAC_DINH', name: 'Chưa xác định', icon: 'fa-folder-open', color: 'text-gray-500', bg: 'bg-gray-100' },
+                    { id: 'SYS_THONG_TIN_CHI_TUAN', name: 'Thông tin chi tuần', icon: 'fa-file-invoice-dollar', color: 'text-indigo-600', bg: 'bg-indigo-50' },
                     { id: 'SYS_GIAY_IN_LOI', name: 'Túi đựng giấy in lỗi', icon: 'fa-print', color: 'text-amber-600', bg: 'bg-amber-50' },
                     { id: 'SYS_LUU_TRU_TH', name: 'Túi lưu trữ tổng hợp', icon: 'fa-boxes-stacked', color: 'text-emerald-600', bg: 'bg-emerald-50' }
                 ];
@@ -742,6 +744,7 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                 if (!formEl) return;
                 const currentFormVal = formEl.value || 'CHUA_XAC_DINH';
                 formEl.innerHTML = `<option value="CHUA_XAC_DINH">Chưa xác định</option>` +
+                    `<option value="SYS_THONG_TIN_CHI_TUAN">Thông tin chi tuần</option>` +
                     `<option value="SYS_GIAY_IN_LOI">Túi đựng giấy in lỗi</option>` +
                     `<option value="SYS_LUU_TRU_TH">Túi lưu trữ tổng hợp</option>` +
                     this.groups.map(g => `<option value="${g.id}">${g.name}</option>`).join('');
@@ -1739,6 +1742,10 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                 const tbody = document.getElementById('docsTableBody');
                 const addForm = document.querySelector('#bagDetailsModal form');
                 const titleEl = document.getElementById('bagDetailsTitle');
+                const bulkBar = document.getElementById('bulkDocActionBar');
+
+                if (bulkBar) bulkBar.classList.add('hidden');
+
                 if (bag && bag.packed) {
                     addForm.classList.add('hidden');
                     titleEl.innerHTML = `<i class="fa-solid fa-box-archive text-emerald-600 mr-2"></i>${bag.name} <span class="text-xs bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded ml-1">Đã đóng gói: ${bag.packedDate || ''}</span>`;
@@ -1746,24 +1753,12 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                     addForm.classList.remove('hidden');
                     titleEl.innerHTML = `<i class="fa-solid fa-folder-open text-blue-500 mr-2"></i>Nội dung: ${bag.name}`;
                 }
-                if (!bag || !bag.documents || bag.documents.length === 0) {
-                    tbody.innerHTML = `<tr><td colspan="7" class="text-center py-8 text-gray-500 italic">Túi trống. Chưa có tài liệu nào.</td></tr>`;
-                    document.querySelector('#bagDetailsModal thead').innerHTML = `
-                        <tr>
-                            <th class="px-3 py-2 font-medium w-10 text-center bg-gray-100">STT</th>
-                            <th class="px-3 py-2 font-medium bg-gray-100">Tên tài liệu</th>
-                            <th class="px-3 py-2 font-medium bg-gray-100">Mã TL</th>
-                            <th class="px-3 py-2 font-medium bg-gray-100">Ngày thêm</th>
-                            <th class="px-3 py-2 font-medium text-center bg-gray-100">In tem</th>
-                            <th class="px-3 py-2 font-medium text-center bg-gray-100">Chuyển</th>
-                            <th class="px-3 py-2 font-medium text-center bg-gray-100">Xóa</th>
-                        </tr>
-                    `;
-                    return;
-                }
 
                 document.querySelector('#bagDetailsModal thead').innerHTML = `
                     <tr>
+                        <th class="px-2 py-2 w-8 text-center bg-gray-100">
+                            ${(bag && !bag.packed) ? `<input type="checkbox" id="selectAllDocsCb" onchange="app.toggleAllDocsSelection(this.checked)" class="w-4 h-4 text-orange-500 rounded cursor-pointer">` : ''}
+                        </th>
                         <th class="px-3 py-2 font-medium w-10 text-center bg-gray-100">STT</th>
                         <th class="px-3 py-2 font-medium bg-gray-100">Tên tài liệu</th>
                         <th class="px-3 py-2 font-medium bg-gray-100">Mã TL</th>
@@ -1774,10 +1769,18 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                     </tr>
                 `;
 
+                if (!bag || !bag.documents || bag.documents.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="8" class="text-center py-8 text-gray-500 italic">Túi trống. Chưa có tài liệu nào.</td></tr>`;
+                    return;
+                }
+
                 tbody.innerHTML = bag.documents.map((doc, idx) => {
                     const lessonStr = doc.lesson ? `<div class="text-[11px] text-gray-500 mt-0.5"><i class="fa-solid fa-book-open text-gray-400 mr-1"></i>Bài: ${doc.lesson}</div>` : '';
                     return `
                     <tr class="hover:bg-gray-50">
+                        <td class="px-2 py-3 text-center">
+                            ${bag.packed ? '' : `<input type="checkbox" value="${doc.id}" onchange="app.updateSelectedDocsUI()" class="doc-select-cb w-4 h-4 text-orange-500 rounded cursor-pointer">`}
+                        </td>
                         <td class="px-3 py-3 text-center font-semibold text-gray-500">${idx + 1}</td>
                         <td class="px-3 py-3 font-medium text-gray-800 whitespace-normal min-w-[150px]">${doc.name}${lessonStr}</td>
                         <td class="px-3 py-3 text-blue-600 font-mono text-xs font-bold">${doc.code}</td>
@@ -1854,46 +1857,112 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                 await set(ref(this.db, `clearbags/${bag.id}/documents`), updatedDocs);
             }
             // --- CHUYỂN TÀI LIỆU SANG TÚI KHÁC ---
-            prepareMoveDocument(docId) {
-                const currentBag = this.bags.find(b => b.id === this.currentBagDetailsId);
-                const doc = currentBag.documents.find(d => d.id === docId);
-                if (!currentBag || !doc) return;
+            toggleAllDocsSelection(checked) {
+                document.querySelectorAll('.doc-select-cb').forEach(cb => cb.checked = checked);
+                this.updateSelectedDocsUI();
+            }
 
-                this.docToMove = { bagId: currentBag.id, doc: doc };
-                document.getElementById('moveDocNameDisplay').innerText = doc.name;
-                
-                const targetSelect = document.getElementById('moveDocTargetBag');
-                // Liệt kê tất cả các túi KHÁC túi hiện tại
-                const otherBags = this.bags.filter(b => b.id !== currentBag.id);
-                if (otherBags.length === 0) {
-                    targetSelect.innerHTML = `<option value="">Không có túi nào khác trong hệ thống</option>`;
-                    targetSelect.disabled = true;
-                } else {
-                    targetSelect.disabled = false;
-                    targetSelect.innerHTML = otherBags.map(b => `<option value="${b.id}">${b.name} (${b.type === 'mon_hoc' ? 'Môn học' : 'Tài liệu'})</option>`).join('');
-                }
-                
+            updateSelectedDocsUI() {
+                const checkedCount = document.querySelectorAll('.doc-select-cb:checked').length;
+                const bulkBar = document.getElementById('bulkDocActionBar');
+                const countEl = document.getElementById('selectedDocCount');
+                if (countEl) countEl.innerText = checkedCount;
+                if (bulkBar) bulkBar.classList.toggle('hidden', checkedCount === 0);
+            }
+
+            prepareMoveDocument(docId) {
+                this.openMoveModal([docId]);
+            }
+
+            prepareMoveSelectedDocuments() {
+                const selectedIds = Array.from(document.querySelectorAll('.doc-select-cb:checked')).map(cb => cb.value);
+                if (selectedIds.length === 0) return;
+                this.openMoveModal(selectedIds);
+            }
+
+            openMoveModal(docIds) {
+                const currentBag = this.bags.find(b => b.id === this.currentBagDetailsId);
+                if (!currentBag || !currentBag.documents) return;
+
+                const docs = currentBag.documents.filter(d => docIds.includes(d.id));
+                if (docs.length === 0) return;
+
+                this.docsToMove = { bagId: currentBag.id, docs: docs };
+                this.selectedMoveTargetBagId = null;
+
+                document.getElementById('moveDocCountDisplay').innerText = docs.length;
+                document.getElementById('moveDocListPreview').innerHTML = docs.map(d =>
+                    `<div class="truncate">• <b>${d.name}</b> <span class="font-mono text-[10px] text-blue-600">(${d.code})</span></div>`
+                ).join('');
+                document.getElementById('moveBagSearchInput').value = '';
+                document.getElementById('btnConfirmMoveDoc').disabled = true;
+
+                this.renderMoveTargetBags();
                 document.getElementById('moveDocModal').classList.remove('hidden');
             }
 
+            renderMoveTargetBags() {
+                const container = document.getElementById('moveTargetBagList');
+                const keyword = (document.getElementById('moveBagSearchInput').value || '').toLowerCase().trim();
+                const currentBagId = this.docsToMove?.bagId;
+
+                // Chỉ hiện các túi khác túi hiện tại và CHƯA ĐÓNG GÓI
+                const availableBags = this.bags.filter(b =>
+                    b.id !== currentBagId &&
+                    !b.packed &&
+                    (b.name.toLowerCase().includes(keyword) || b.code.toLowerCase().includes(keyword))
+                );
+
+                if (availableBags.length === 0) {
+                    container.innerHTML = `<p class="text-xs text-gray-500 italic text-center py-8">Không tìm thấy túi phù hợp (túi đã đóng gói sẽ bị ẩn).</p>`;
+                    return;
+                }
+
+                const allFolders = [...this.getSystemFolders(), ...this.groups];
+                container.innerHTML = availableBags.map(b => {
+                    const isSelected = this.selectedMoveTargetBagId === b.id;
+                    const folderObj = allFolders.find(f => f.id === b.groupId);
+                    const folderName = folderObj ? folderObj.name : 'Chưa xác định';
+                    return `
+                        <div onclick="app.selectMoveTargetBag('${b.id}')" class="cursor-pointer p-2.5 rounded-lg border transition-all flex items-center justify-between gap-2 ${isSelected ? 'border-orange-500 bg-orange-50 ring-2 ring-orange-200' : 'border-gray-200 bg-white hover:border-orange-300'}">
+                            <div class="min-w-0 flex-1">
+                                <div class="font-bold text-sm text-gray-800 truncate">${b.name}</div>
+                                <div class="text-[11px] text-gray-500 flex items-center gap-2 mt-0.5">
+                                    <span class="font-mono text-blue-600 font-semibold">${b.code}</span>
+                                    <span>•</span>
+                                    <span class="truncate"><i class="fa-solid fa-folder text-amber-500 mr-1"></i>${folderName}</span>
+                                </div>
+                            </div>
+                            <i class="fa-solid ${isSelected ? 'fa-circle-check text-orange-500' : 'fa-circle text-gray-200'} text-lg shrink-0"></i>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            selectMoveTargetBag(bagId) {
+                this.selectedMoveTargetBagId = bagId;
+                document.getElementById('btnConfirmMoveDoc').disabled = false;
+                this.renderMoveTargetBags();
+            }
+
             async confirmMoveDocument() {
-                const targetBagId = document.getElementById('moveDocTargetBag').value;
-                if (!targetBagId || !this.docToMove) return;
+                const targetBagId = this.selectedMoveTargetBagId;
+                if (!targetBagId || !this.docsToMove) return;
 
-                const sourceBag = this.bags.find(b => b.id === this.docToMove.bagId);
+                const sourceBag = this.bags.find(b => b.id === this.docsToMove.bagId);
                 const targetBag = this.bags.find(b => b.id === targetBagId);
+                if (!sourceBag || !targetBag) return;
 
-                // Xóa ở túi gốc
-                const newSourceDocs = sourceBag.documents.filter(d => d.id !== this.docToMove.doc.id);
-                
-                // Thêm vào túi đích
-                const newTargetDocs = targetBag.documents ? [...targetBag.documents, this.docToMove.doc] : [this.docToMove.doc];
+                const movingIds = this.docsToMove.docs.map(d => d.id);
+                const newSourceDocs = (sourceBag.documents || []).filter(d => !movingIds.includes(d.id));
+                const newTargetDocs = targetBag.documents ? [...targetBag.documents, ...this.docsToMove.docs] : [...this.docsToMove.docs];
 
                 try {
                     await set(ref(this.db, `clearbags/${sourceBag.id}/documents`), newSourceDocs);
                     await set(ref(this.db, `clearbags/${targetBag.id}/documents`), newTargetDocs);
                     document.getElementById('moveDocModal').classList.add('hidden');
-                    this.docToMove = null;
+                    this.docsToMove = null;
+                    this.selectedMoveTargetBagId = null;
                 } catch (e) {
                     console.error(e);
                     alert("Lỗi khi chuyển tài liệu!");
