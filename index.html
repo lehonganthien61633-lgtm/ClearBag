@@ -33,6 +33,15 @@
             <button onclick="app.switchView('dashboard')" id="nav-dashboard" class="nav-btn w-full text-left px-4 py-3 rounded bg-blue-600 text-white transition-colors"><i class="fa-solid fa-chart-pie w-6"></i> Tổng quan</button>
             <button onclick="app.switchView('clearbags')" id="nav-clearbags" class="nav-btn w-full text-left px-4 py-3 rounded text-gray-300 hover:bg-slate-700 hover:text-white transition-colors"><i class="fa-solid fa-box w-6"></i> Clearbag</button>
             <button onclick="app.switchView('subjects')" id="nav-subjects" class="nav-btn w-full text-left px-4 py-3 rounded text-gray-300 hover:bg-slate-700 hover:text-white transition-colors"><i class="fa-solid fa-book w-6"></i> Quản lý môn học</button>
+           <div class="pt-4 mt-4 border-t border-slate-700 space-y-2">
+                <p class="px-4 text-[11px] font-bold uppercase tracking-wider text-slate-400">Túi đặc biệt (In nhanh)</p>
+                <button onclick="app.openSpecialPrint('GIAY_IN_LOI')" class="w-full text-left px-4 py-2.5 rounded text-amber-300 hover:bg-slate-700 hover:text-white transition-colors text-sm flex items-center gap-2">
+                    <i class="fa-solid fa-print w-5"></i> Túi đựng giấy in lỗi
+                </button>
+                <button onclick="app.openSpecialPrint('LUU_TRU_TH')" class="w-full text-left px-4 py-2.5 rounded text-emerald-300 hover:bg-slate-700 hover:text-white transition-colors text-sm flex items-center gap-2">
+                    <i class="fa-solid fa-boxes-stacked w-5"></i> Túi lưu trữ tổng hợp
+                </button>
+            </div>
         </nav>
     </aside>
 
@@ -54,21 +63,30 @@
                 </button>
             </div>
         </header>
-<div class="p-4 md:p-6 overflow-y-auto flex-1">
+        <div class="p-4 md:p-6 overflow-y-auto flex-1">
             
             <!-- Dashboard View -->
             <div id="view-dashboard" class="space-y-6">
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="grid grid-cols-1 gap-6">
                     <div class="bg-white p-6 rounded-xl shadow-sm border-l-4 border-blue-500">
                         <p class="text-gray-500 text-sm font-medium">Tổng số lượng túi</p>
                         <p id="stat-total" class="text-3xl font-bold mt-1 text-gray-800">0</p>
                     </div>
-                    <div class="bg-white p-6 rounded-xl shadow-sm border-l-4 border-green-500">
-                        <p class="text-gray-500 text-sm font-medium">Tổng giá trị</p>
-                        <p id="stat-value" class="text-3xl font-bold mt-1 text-gray-800">0 ₫</p>
-                    </div>
                 </div>
                 
+                <!-- Khối lịch học hôm nay -->
+                <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                    <div class="bg-emerald-50 border-b border-emerald-100 p-4 flex justify-between items-center">
+                        <h3 class="font-bold text-emerald-900 flex items-center gap-2"><i class="fa-solid fa-clock text-emerald-600"></i> Lịch học hôm nay</h3>
+                        <span id="todayDateLabel" class="text-xs font-semibold text-emerald-700 bg-emerald-100 px-2 py-1 rounded">...</span>
+                    </div>
+                    <div class="p-4">
+                        <div id="todayListContainer" class="space-y-3">
+                            <p class="text-sm text-gray-500 italic text-center py-4">Đang tải lịch học hôm nay...</p>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Khối danh sách chuẩn bị ngày mai -->
                 <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
                     <div class="bg-indigo-50 border-b border-indigo-100 p-4 flex justify-between items-center">
@@ -266,6 +284,13 @@
             <h3 class="text-lg font-bold mb-4">In Nhãn Clearbag</h3>
             <div class="mb-4">
                 <label class="block text-sm font-medium text-gray-700 mb-1">Kích thước nhãn in</label>
+                <div id="printLabelTypeWrapper" class="hidden mb-3">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Loại nhãn (Túi đã đóng gói)</label>
+                    <select id="printLabelType" class="w-full px-3 py-2 border border-emerald-400 bg-emerald-50 text-emerald-900 font-semibold rounded outline-none focus:ring-2 focus:ring-emerald-500">
+                        <option value="info">Nhãn thông tin</option>
+                        <option value="seal">Nhãn thông tin niêm phong</option>
+                    </select>
+                </div>
                 <select id="printSize" class="w-full px-3 py-2 border rounded outline-none focus:ring-2 focus:ring-blue-500 mb-3">
                     <option value="40x30">40x30 mm</option>
                     <option value="45x30">45x30 mm</option>
@@ -709,6 +734,7 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                     if (!confirm(`Mở gói túi "${bag.name}" để cho phép chỉnh sửa tài liệu trở lại?`)) return;
                     await set(ref(this.db, `clearbags/${id}/packed`), false);
                     await remove(ref(this.db, `clearbags/${id}/packedDate`));
+                    setTimeout(() => this.openPrintModal(id), 300);
                 } else {
                     const now = new Date();
                     const dateStr = `${now.getDate().toString().padStart(2,'0')}/${(now.getMonth()+1).toString().padStart(2,'0')}/${now.getFullYear()}`;
@@ -729,7 +755,7 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                 
                 // Cập nhật Dashboard
                 document.getElementById('stat-total').innerText = this.bags.length;
-                document.getElementById('stat-value').innerText = "N/A";
+                this.renderTodayList()
                 this.renderTomorrowList();
 
                 // 1. Lọc dữ liệu theo search và mục
@@ -828,6 +854,53 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                         </tr>
                     `;
                 });
+            }
+
+            renderTodayList() {
+                const container = document.getElementById('todayListContainer');
+                if (!container) return;
+
+                const today = new Date();
+                const days = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+                const targetDayString = days[today.getDay()];
+                const targetWeek = this.getCurrentISOWeek(today);
+
+                document.getElementById('todayDateLabel').innerText = `${targetDayString}, ${today.getDate()}/${today.getMonth() + 1} (Tuần ${targetWeek})`;
+
+                let todayBags = [];
+                this.bags.forEach(bag => {
+                    if (bag.schedules && bag.schedules.length > 0) {
+                        for (let sch of bag.schedules) {
+                            const validWeeks = this.parseWeeks(sch.weeks);
+                            if (sch.day === targetDayString && validWeeks.includes(targetWeek)) {
+                                todayBags.push({ ...bag, targetSchedule: sch });
+                                break;
+                            }
+                        }
+                    }
+                });
+
+                if (todayBags.length === 0) {
+                    container.innerHTML = `<div class="bg-gray-50 border border-gray-200 rounded-lg p-6 text-center text-gray-500 font-medium"><i class="fa-solid fa-mug-hot mb-2 text-2xl text-gray-400 block"></i>Hôm nay không có lịch học môn nào!</div>`;
+                    return;
+                }
+
+                todayBags.sort((a, b) => (a.targetSchedule.start > b.targetSchedule.start) ? 1 : -1);
+
+                container.innerHTML = todayBags.map(bag => {
+                    const typeIcon = bag.type === 'mon_hoc' ? '<i class="fa-solid fa-book text-blue-500"></i>' : '<i class="fa-solid fa-folder-open text-orange-500"></i>';
+                    const subCode = bag.subSubjectCode ? `<span class="text-xs text-gray-500 font-semibold">(+${bag.subSubjectCode})</span>` : '';
+                    return `
+                        <div class="flex items-center gap-3 p-3 border border-emerald-200 bg-emerald-50/40 rounded-lg shadow-sm">
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center gap-2 mb-1">
+                                    <span class="text-xs font-bold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded border border-emerald-200"><i class="fa-regular fa-clock"></i> ${bag.targetSchedule.start} - ${bag.targetSchedule.end}</span>
+                                </div>
+                                <p class="font-bold text-sm md:text-base truncate text-gray-800">${typeIcon} ${bag.subjectCode || bag.code} ${subCode} - ${bag.name}</p>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
             }
             // --- HIỂN THỊ DANH SÁCH CHUẨN BỊ CHO NGÀY MAI ---
             renderTomorrowList() {
@@ -1399,33 +1472,58 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                 }, 3000);
             }
             // --- XỬ LÝ IN ẤN ---
+            openSpecialPrint(specialType) {
+                this.currentSpecialPrint = specialType;
+                this.currentPrintId = null;
+                document.getElementById('printOnlyQR').checked = false;
+                document.getElementById('printLabelTypeWrapper').classList.add('hidden');
+                if (window.innerWidth < 768) this.toggleSidebar();
+                document.getElementById('printModal').classList.remove('hidden');
+            }
+
             openPrintModal(id) {
+                this.currentSpecialPrint = null;
                 this.currentPrintId = id;
-                document.getElementById('printOnlyQR').checked = false; // Reset checkbox
+                document.getElementById('printOnlyQR').checked = false;
+
+                const bag = this.bags.find(b => b.id === id);
+                const typeWrap = document.getElementById('printLabelTypeWrapper');
+                if (bag && bag.packed) {
+                    typeWrap.classList.remove('hidden');
+                    document.getElementById('printLabelType').value = 'seal';
+                } else {
+                    typeWrap.classList.add('hidden');
+                }
                 document.getElementById('printModal').classList.remove('hidden');
             }
 
             closePrintModal() {
                 document.getElementById('printModal').classList.add('hidden');
+                this.currentSpecialPrint = null;
             }
 
             executePrint() {
                 const size = document.getElementById('printSize').value;
                 const [w, h] = size.split('x');
-                const bag = this.bags.find(b => b.id === this.currentPrintId);
-                if(!bag) return;
-
                 const printOnlyQR = document.getElementById('printOnlyQR').checked;
                 const safeW = parseInt(w) - 2;
                 const safeH = parseInt(h) - 2;
-                
-                let content = '';
-                
-                // QR Code (Luôn chứa mã túi để quét trên hệ thống)
+
+                let bag = null;
+                if (this.currentSpecialPrint === 'GIAY_IN_LOI') {
+                    bag = { code: 'CB-GIAY-IN-LOI', type: 'special', name: 'TÚI ĐỰNG GIẤY IN LỖI' };
+                } else if (this.currentSpecialPrint === 'LUU_TRU_TH') {
+                    bag = { code: 'CB-LUU-TRU-TH', type: 'special', name: 'TÚI LƯU TRỮ TỔNG HỢP' };
+                } else {
+                    bag = this.bags.find(b => b.id === this.currentPrintId);
+                }
+                if (!bag) return;
+
+                const isSealLabel = bag.packed && document.getElementById('printLabelType').value === 'seal';
                 const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(bag.code)}&margin=0`;
+                let content = '';
 
                 if (printOnlyQR) {
-                    // Cấu trúc CHỈ IN MÃ QR CODE
                     content = `
                         <div style="display: flex; flex-direction: column; justify-content: center; align-items: center; width: 100%; height: 100%;">
                             <img src="${qrApiUrl}" style="max-width: 85%; max-height: 85%; object-fit: contain;">
@@ -1433,42 +1531,46 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                         </div>
                     `;
                 } else {
-                    // IN GỘP THÔNG TIN VÀ QR (Chia đôi màn hình)
                     const now = new Date();
                     const timeStr = `${now.getDate().toString().padStart(2,'0')}/${(now.getMonth()+1).toString().padStart(2,'0')} ${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}`;
 
                     let infoHtml = '';
-                    if (bag.type === 'tai_lieu') {
+                    if (bag.type === 'special') {
                         infoHtml = `
-                            <div style="font-weight:bold; font-size:6.5pt; margin-bottom: 1.5mm; border-bottom: 1px dashed #333; padding-bottom: 0.5mm; text-align: center;">TÚI TÀI LIỆU</div>
+                            <div style="font-weight:bold; font-size:6.5pt; margin-bottom: 1.5mm; border-bottom: 1px dashed #333; padding-bottom: 0.5mm; text-align: center;">TÚI ĐẶC BIỆT</div>
+                            <div style="font-weight:bold; font-size:7pt; margin-bottom: 1.5mm; line-height: 1.15; text-align: center;">${bag.name}</div>
+                            <div style="font-size:6pt; text-align: center;"><b>Mã:</b> <span style="font-family: monospace; font-weight:bold;">${bag.code}</span></div>
+                        `;
+                    } else if (bag.type === 'tai_lieu') {
+                        infoHtml = `
+                            <div style="font-weight:bold; font-size:6.5pt; margin-bottom: 1mm; border-bottom: 1px dashed #333; padding-bottom: 0.5mm; text-align: center;">${isSealLabel ? 'NIÊM PHONG TÀI LIỆU' : 'TÚI TÀI LIỆU'}</div>
                             <div style="font-size:6pt; margin-bottom: 1mm; line-height: 1.1; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word;"><b>Tên:</b> ${bag.name}</div>
-                            <div style="font-size:6.5pt; margin-bottom: 1mm; line-height: 1.1;"><b>Mã:</b> <span style="font-family: monospace; font-weight:bold;">${bag.code}</span></div>
+                            <div style="font-size:6pt; margin-bottom: 1mm; line-height: 1.1;"><b>Mã:</b> <span style="font-family: monospace; font-weight:bold;">${bag.code}</span></div>
                         `;
                     } else {
                         let schStr = (bag.schedules || []).map(s => `${s.day} (${s.start.replace(':00', 'h')})`).join(', ');
                         const subCodeStr = bag.subSubjectCode ? `(+${bag.subSubjectCode})` : '';
                         infoHtml = `
-                            <div style="font-weight:bold; font-size:6.5pt; margin-bottom: 1.5mm; border-bottom: 1px dashed #333; padding-bottom: 0.5mm; text-align: center;">TÚI MÔN HỌC</div>
-                            <div style="font-size:6pt; margin-bottom: 1mm; line-height: 1.1; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word;"><b>MH:</b> ${bag.name}</div>
-                            <div style="font-size:6.5pt; margin-bottom: 1mm; line-height: 1.1;"><b>Mã:</b> <span style="font-family: monospace; font-weight:bold;">${bag.subjectCode}${subCodeStr}</span></div>
-                            <div style="font-size:5.5pt; margin-bottom: 1mm; line-height: 1.1; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word;"><b>Lịch:</b> ${schStr}</div>
+                            <div style="font-weight:bold; font-size:6.5pt; margin-bottom: 1mm; border-bottom: 1px dashed #333; padding-bottom: 0.5mm; text-align: center;">${isSealLabel ? 'NIÊM PHONG MÔN HỌC' : 'TÚI MÔN HỌC'}</div>
+                            <div style="font-size:6pt; margin-bottom: 0.8mm; line-height: 1.1; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word;"><b>MH:</b> ${bag.name}</div>
+                            <div style="font-size:6pt; margin-bottom: 0.8mm; line-height: 1.1;"><b>Mã:</b> <span style="font-family: monospace; font-weight:bold;">${bag.subjectCode}${subCodeStr}</span></div>
+                            ${!isSealLabel ? `<div style="font-size:5.5pt; margin-bottom: 0.8mm; line-height: 1.1; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word;"><b>Lịch:</b> ${schStr}</div>` : ''}
                         `;
                     }
 
-                    // Bố cục gộp Trái (Thông tin) - Phải (QR)
+                    const sealBanner = isSealLabel
+                        ? `<div style="border: 1px solid #000; text-align: center; font-size: 5.5pt; font-weight: bold; padding: 0.4mm; margin-top: 0.5mm;">ĐÃ NIÊM PHONG: ${bag.packedDate || timeStr.split(' ')[0]}</div>`
+                        : '';
+
                     content = `
-                        <div style="display: flex; width: 100%; height: 100%; align-items: center; justify-content: space-between;">
-                            <!-- Bên trái: Thông tin -->
-                            <div style="width: 55%; height: 100%; display: flex; flex-direction: column; justify-content: center; padding-right: 1.5mm;">
+                        <div style="display: flex; width: 100%; height: 100%; align-items: center; justify-content: space-between; ${isSealLabel ? 'border: 1.5px solid #000; padding: 1mm; box-sizing: border-box;' : ''}">
+                            <div style="width: 56%; height: 100%; display: flex; flex-direction: column; justify-content: center; padding-right: 1.5mm;">
                                 ${infoHtml}
+                                ${sealBanner}
                                 <div style="font-size:4.5pt; color: #555; margin-top: auto; font-style: italic;">In: ${timeStr}</div>
                             </div>
-                            
-                            <!-- Đường chia giữa -->
                             <div style="width: 0px; height: 90%; border-left: 1px dashed #aaa;"></div>
-
-                            <!-- Bên phải: Mã QR được phóng to tối đa -->
-                            <div style="width: 42%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-left: 1.5mm;">
+                            <div style="width: 41%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-left: 1.5mm;">
                                 <img src="${qrApiUrl}" style="width: 100%; height: auto; max-height: 100%; object-fit: contain;">
                             </div>
                         </div>
@@ -1483,28 +1585,11 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                     <style>
                         @page { size: ${w}mm ${h}mm landscape; margin: 0 !important; }
                         html, body { margin: 0; padding: 0; width: ${w}mm; height: ${h}mm; background: #fff; overflow: hidden; display: flex; justify-content: center; align-items: center; }
-                        
-                        .label-container {
-                            width: ${safeW}mm; 
-                            height: ${safeH}mm; 
-                            box-sizing: border-box; 
-                            padding: 1.5mm;
-                            font-family: 'Arial', sans-serif; 
-                            display: flex; 
-                            flex-direction: column; 
-                            -webkit-print-color-adjust: exact; 
-                            print-color-adjust: exact;
-                        }
+                        .label-container { width: ${safeW}mm; height: ${safeH}mm; box-sizing: border-box; padding: 1.5mm; font-family: 'Arial', sans-serif; display: flex; flex-direction: column; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
                     </style>
                     </head><body>
-                        <div class="label-container">
-                            ${content}
-                        </div>
-                    <script>
-                        window.onload = function() {
-                            setTimeout(() => { window.print(); window.close(); }, 500);
-                        };
-                    <\/script>
+                        <div class="label-container">${content}</div>
+                    <script>window.onload = function() { setTimeout(() => { window.print(); window.close(); }, 500); };<\/script>
                     </body></html>
                 `);
                 printWindow.document.close();
@@ -1608,10 +1693,10 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                 const name = input.value.trim();
                 const lesson = hasLesson ? lessonInput.value.trim() : '';
                 if (!name) return;
-                if (bag.packed) return alert("Túi đã đóng gói, không thể thêm tài liệu!");
 
                 const bag = this.bags.find(b => b.id === this.currentBagDetailsId);
                 if (!bag) return;
+                if (bag.packed) return alert("Túi đã đóng gói, không thể thêm tài liệu!");
 
                 const now = new Date();
                 const dateStr = `${now.getDate().toString().padStart(2,'0')}/${(now.getMonth()+1).toString().padStart(2,'0')}/${now.getFullYear()}`;
