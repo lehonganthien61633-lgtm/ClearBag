@@ -904,9 +904,13 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
             }
 
             // --- ĐÓNG GÓI & XÓA TÚI ---
+            isLockedSpecialBag(bag) {
+                return !!(bag && (bag.isSpecial || bag.groupId === 'SYS_GIAY_IN_LOI' || bag.groupId === 'SYS_LUU_TRU_TH'));
+            }
             async togglePackBag(id) {
                 const bag = this.bags.find(b => b.id === id);
                 if (!bag) return;
+                if (this.isLockedSpecialBag(bag)) return alert("Túi này không thể mở khóa!");
 
                 if (bag.packed) {
                     if (!confirm(`Mở gói túi "${bag.name}" để cho phép chỉnh sửa tài liệu trở lại?`)) return;
@@ -1115,6 +1119,7 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
             openMoveBagFolderModal(id) {
                 const bag = this.bags.find(b => b.id === id);
                 if (!bag) return;
+                if (this.isLockedSpecialBag(bag)) return alert("Túi này không thể chuyển thư mục!");
 
                 this.bagToMoveFolderId = id;
                 this.currentBagOriginFolderId = bag.groupId || 'CHUA_XAC_DINH';
@@ -1268,6 +1273,7 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                         : bag.groupId === this.selectedGroup;
                     return matchSearch && matchGroup;
                 });
+
                 // 2. Xử lý phân trang
                 const totalItems = filteredBags.length;
                 const totalPages = Math.ceil(totalItems / this.itemsPerPage) || 1;
@@ -1305,7 +1311,7 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                     let extraInfo = '';
                     if (bag.type === 'mon_hoc' || (bag.type === 'tai_lieu' && bag.schedules && bag.schedules.length > 0)) {
                         let scheduleHtml = '';
-                        if(bag.schedules && Array.isArray(bag.schedules)) {
+                        if (bag.schedules && Array.isArray(bag.schedules)) {
                             scheduleHtml = bag.schedules.map(s => {
                                 const wInfo = s.weeks ? `<span class="text-[10px] bg-yellow-100 text-yellow-800 px-1 rounded ml-1 border border-yellow-200">T:${s.weeks}</span>` : '';
                                 return `<div class="mt-0.5 flex items-center whitespace-nowrap"><i class="fa-regular fa-clock w-3 mr-1 text-gray-400"></i> ${s.day}, ${s.start}-${s.end} ${wInfo}</div>`;
@@ -1330,13 +1336,25 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                         }
                     }
 
+                    const isLockedSpecial = this.isLockedSpecialBag(bag);
+                    const isPacked = !!(bag.packed || isLockedSpecial);
+
                     const groupObj = this.groups.find(g => g.id === bag.groupId);
                     const groupBadge = groupObj ? `<div class="mt-1"><span class="bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded text-[10px] font-bold"><i class="fa-solid fa-folder mr-1"></i>${groupObj.name}</span></div>` : '';
-                    const packedBadge = bag.packed ? `<div class="mt-1"><span class="bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded text-[10px] font-bold border border-emerald-200"><i class="fa-solid fa-box-archive mr-1"></i>Đã đóng gói: ${bag.packedDate || ''}</span></div>` : '';
-                    const packBtn = bag.packed
-                        ? `<button onclick="app.togglePackBag('${bag.id}')" class="text-amber-600 bg-amber-50 hover:bg-amber-100 p-1.5 md:px-2 md:py-1 rounded mx-0.5" title="Mở gói túi"><i class="fa-solid fa-lock-open"></i></button>`
-                        : `<button onclick="app.togglePackBag('${bag.id}')" class="text-purple-600 bg-purple-50 hover:bg-purple-100 p-1.5 md:px-2 md:py-1 rounded mx-0.5" title="Đóng gói túi"><i class="fa-solid fa-box-archive"></i></button>`;
-                    const moveFolderBtn = bag.isWeeklyArchive ? '' : `<button onclick="app.openMoveBagFolderModal('${bag.id}')" class="text-amber-600 bg-amber-50 hover:bg-amber-100 p-1.5 md:px-2 md:py-1 rounded mx-0.5" title="Chuyển thư mục"><i class="fa-solid fa-folder-tree"></i></button>`;
+                    const packedBadge = isPacked ? `<div class="mt-1"><span class="bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded text-[10px] font-bold border border-emerald-200"><i class="fa-solid fa-box-archive mr-1"></i>${isLockedSpecial ? 'Khóa cố định' : 'Đã đóng gói'}${bag.packedDate ? ': ' + bag.packedDate : ''}</span></div>` : '';
+
+                    const packBtn = isLockedSpecial
+                        ? ''
+                        : (bag.packed
+                            ? `<button onclick="app.togglePackBag('${bag.id}')" class="text-amber-600 bg-amber-50 hover:bg-amber-100 p-1.5 md:px-2 md:py-1 rounded mx-0.5" title="Mở gói túi"><i class="fa-solid fa-lock-open"></i></button>`
+                            : `<button onclick="app.togglePackBag('${bag.id}')" class="text-purple-600 bg-purple-50 hover:bg-purple-100 p-1.5 md:px-2 md:py-1 rounded mx-0.5" title="Đóng gói túi"><i class="fa-solid fa-box-archive"></i></button>`);
+                    const moveFolderBtn = (bag.isWeeklyArchive || isLockedSpecial)
+                        ? ''
+                        : `<button onclick="app.openMoveBagFolderModal('${bag.id}')" class="text-amber-600 bg-amber-50 hover:bg-amber-100 p-1.5 md:px-2 md:py-1 rounded mx-0.5" title="Chuyển thư mục"><i class="fa-solid fa-folder-tree"></i></button>`;
+                    const editBtn = isLockedSpecial
+                        ? ''
+                        : `<button onclick="app.editBag('${bag.id}')" class="text-blue-500 mx-0.5 md:mx-1 p-1.5" title="Sửa"><i class="fa-solid fa-pen"></i></button>`;
+
                     tbody.innerHTML += `
                         <tr class="hover:bg-gray-50 border-b">
                             <td class="px-4 md:px-6 py-3 font-semibold text-blue-600 align-top">${displayCode}</td>
@@ -1350,7 +1368,7 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                                 ${moveFolderBtn}
                                 ${packBtn}
                                 <button onclick="app.openPrintModal('${bag.id}')" class="text-green-600 bg-green-50 hover:bg-green-100 p-1.5 md:px-2 md:py-1 rounded mx-0.5" title="In nhãn túi"><i class="fa-solid fa-print"></i></button>
-                                <button onclick="app.editBag('${bag.id}')" class="text-blue-500 mx-0.5 md:mx-1 p-1.5" title="Sửa"><i class="fa-solid fa-pen"></i></button>
+                                ${editBtn}
                                 <button onclick="app.deleteBag('${bag.id}')" class="text-red-500 mx-0.5 md:mx-1 p-1.5" title="Xóa"><i class="fa-solid fa-trash"></i></button>
                             </td>
                         </tr>
@@ -1610,32 +1628,33 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
 
             editBag(id) {
                 const bag = this.bags.find(b => b.id === id);
-                if (bag) {
-                    document.getElementById('bagId').value = bag.id;
-                    document.getElementById('bagCode').value = bag.code;
-                    document.getElementById('bagType').value = bag.type || 'tai_lieu';
-                    document.getElementById('bagName').value = bag.name;
+                if (!bag) return;
+                if (this.isLockedSpecialBag(bag)) return alert("Túi này luôn bị khóa, không thể chỉnh sửa!");
 
-                    document.getElementById('bagGroupWrapper').classList.add('hidden');
+                document.getElementById('bagId').value = bag.id;
+                document.getElementById('bagCode').value = bag.code;
+                document.getElementById('bagType').value = bag.type || 'tai_lieu';
+                document.getElementById('bagName').value = bag.name;
+
+                document.getElementById('bagGroupWrapper').classList.add('hidden');
+                
+                if (bag.type === 'mon_hoc') {
+                    document.getElementById('subjectCode').value = bag.subjectCode || '';
+                    document.getElementById('semester').value = bag.semester || '';
                     
-                    if (bag.type === 'mon_hoc') {
-                        document.getElementById('subjectCode').value = bag.subjectCode || '';
-                        document.getElementById('semester').value = bag.semester || '';
-                        
-                        document.getElementById('hasSubSubject').checked = !!bag.subSubjectCode;
-                        document.getElementById('subSubjectCode').value = bag.subSubjectCode || '';
-                        
-                        this.currentSchedules = bag.schedules ? JSON.parse(JSON.stringify(bag.schedules)) : [];
-                    } else {
-                        document.getElementById('hasDocSchedule').checked = (bag.schedules && bag.schedules.length > 0);
-                        this.currentSchedules = bag.schedules ? JSON.parse(JSON.stringify(bag.schedules)) : [];
-                    }
-
-                    this.renderScheduleUI();
-                    this.toggleTypeFields();
-                    document.getElementById('modalTitle').innerText = 'Cập nhật Clearbag';
-                    document.getElementById('modal').classList.remove('hidden');
+                    document.getElementById('hasSubSubject').checked = !!bag.subSubjectCode;
+                    document.getElementById('subSubjectCode').value = bag.subSubjectCode || '';
+                    
+                    this.currentSchedules = bag.schedules ? JSON.parse(JSON.stringify(bag.schedules)) : [];
+                } else {
+                    document.getElementById('hasDocSchedule').checked = (bag.schedules && bag.schedules.length > 0);
+                    this.currentSchedules = bag.schedules ? JSON.parse(JSON.stringify(bag.schedules)) : [];
                 }
+
+                this.renderScheduleUI();
+                this.toggleTypeFields();
+                document.getElementById('modalTitle').innerText = 'Cập nhật Clearbag';
+                document.getElementById('modal').classList.remove('hidden');
             }
 
             async saveData() {
@@ -1710,6 +1729,13 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                         dataToSave.packed = existingBag.packed;
                         dataToSave.packedDate = existingBag.packedDate || '';
                     }
+                }
+                if (dataToSave.groupId === 'SYS_GIAY_IN_LOI' || dataToSave.groupId === 'SYS_LUU_TRU_TH') {
+                    const now = new Date();
+                    const dateStr = `${now.getDate().toString().padStart(2,'0')}/${(now.getMonth()+1).toString().padStart(2,'0')}/${now.getFullYear()}`;
+                    dataToSave.packed = true;
+                    dataToSave.packedDate = dataToSave.packedDate || dateStr;
+                    dataToSave.isSpecial = true;
                 }
                 await set(ref(this.db, 'clearbags/' + key), dataToSave);
                 this.closeModal();
@@ -2155,13 +2181,15 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                 const titleEl = document.getElementById('bagDetailsTitle');
                 const bulkBar = document.getElementById('bulkDocActionBar');
                 const isWeeklyArchive = bag && (bag.id === 'CB-LUU-TRU-CHI-TUAN' || bag.isWeeklyArchive);
+                const isLockedSpecial = this.isLockedSpecialBag(bag);
+                const isLocked = !!(bag && (bag.packed || isLockedSpecial));
 
                 if (bulkBar) bulkBar.classList.add('hidden');
 
-                if (bag && bag.packed) {
+                if (isLocked) {
                     addForm.classList.add('hidden');
                     weeklyForm.classList.add('hidden');
-                    titleEl.innerHTML = `<i class="fa-solid fa-box-archive text-emerald-600 mr-2"></i>${bag.name} <span class="text-xs bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded ml-1">Đã đóng gói: ${bag.packedDate || ''}</span>`;
+                    titleEl.innerHTML = `<i class="fa-solid fa-box-archive text-emerald-600 mr-2"></i>${bag.name} <span class="text-xs bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded ml-1">${isLockedSpecial ? 'Khóa cố định' : 'Đã đóng gói'}${bag.packedDate ? ': ' + bag.packedDate : ''}</span>`;
                 } else if (bag) {
                     if (isWeeklyArchive) {
                         addForm.classList.add('hidden');
@@ -2177,7 +2205,7 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                 document.querySelector('#bagDetailsModal thead').innerHTML = `
                     <tr>
                         <th class="px-2 py-2 w-8 text-center bg-gray-100">
-                            ${(bag && !bag.packed) ? `<input type="checkbox" id="selectAllDocsCb" onchange="app.toggleAllDocsSelection(this.checked)" class="w-4 h-4 text-orange-500 rounded cursor-pointer">` : ''}
+                            ${(bag && !isLocked) ? `<input type="checkbox" id="selectAllDocsCb" onchange="app.toggleAllDocsSelection(this.checked)" class="w-4 h-4 text-orange-500 rounded cursor-pointer">` : ''}
                         </th>
                         <th class="px-3 py-2 font-medium w-10 text-center bg-gray-100">STT</th>
                         <th class="px-3 py-2 font-medium bg-gray-100">Tên tài liệu</th>
@@ -2199,26 +2227,26 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                     return `
                     <tr class="hover:bg-gray-50">
                         <td class="px-2 py-3 text-center">
-                            ${bag.packed ? '' : `<input type="checkbox" value="${doc.id}" onchange="app.updateSelectedDocsUI()" class="doc-select-cb w-4 h-4 text-orange-500 rounded cursor-pointer">`}
+                            ${isLocked ? '' : `<input type="checkbox" value="${doc.id}" onchange="app.updateSelectedDocsUI()" class="doc-select-cb w-4 h-4 text-orange-500 rounded cursor-pointer">`}
                         </td>
                         <td class="px-3 py-3 text-center font-semibold text-gray-500">${idx + 1}</td>
                         <td class="px-3 py-3 font-medium text-gray-800 whitespace-normal min-w-[150px]">${doc.name}${lessonStr}</td>
                         <td class="px-3 py-3 text-blue-600 font-mono text-xs font-bold">${doc.code}</td>
                         <td class="px-3 py-3 text-gray-500 text-xs">${doc.dateAdded}</td>
                         <td class="px-3 py-3 text-center">
-                            ${bag.packed
+                            ${isLocked
                                 ? `<button disabled class="text-gray-400 bg-gray-100 px-3 py-1.5 rounded cursor-not-allowed" title="Túi đã đóng gói - Không thể in nhãn tài liệu"><i class="fa-solid fa-lock"></i></button>`
                                 : `<button onclick="app.printDocument('${doc.id}')" class="text-blue-600 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded" title="In nhãn tài liệu"><i class="fa-solid fa-print"></i></button>`
                             }
                         </td>
                         <td class="px-3 py-3 text-center">
-                            ${bag.packed
+                            ${isLocked
                                 ? `<span class="text-gray-300">-</span>`
                                 : `<button onclick="app.prepareMoveDocument('${doc.id}')" class="text-orange-500 hover:text-orange-700 hover:bg-orange-50 p-1.5 rounded transition-colors" title="Chuyển sang túi khác"><i class="fa-solid fa-right-from-bracket"></i></button>`
                             }
                         </td>
                         <td class="px-3 py-3 text-center">
-                            ${bag.packed
+                            ${isLocked
                                 ? `<span class="text-gray-300">-</span>`
                                 : `<button onclick="app.deleteDocument('${doc.id}')" class="text-red-400 hover:text-red-600 hover:bg-red-50 p-1.5 rounded transition-colors"><i class="fa-solid fa-trash-can"></i></button>`
                             }
