@@ -86,9 +86,17 @@
             <div id="view-clearbags" class="hidden bg-white rounded-xl shadow-sm border border-gray-200 flex-col relative h-[calc(100vh-140px)]">
                 <!-- Thanh tìm kiếm và bộ lọc (Cố định ở trên) -->
                 <div class="p-4 border-b border-gray-200 bg-gray-50 flex flex-wrap gap-3 justify-between items-center shrink-0 w-full z-20">
-                    <div class="relative w-full md:w-1/3 min-w-[200px]">
-                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-gray-400"></i>
-                        <input type="text" id="searchInput" placeholder="Tìm tên, mã túi..." class="w-full pl-9 pr-4 py-2 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
+                    <div class="flex flex-wrap gap-2 items-center flex-1 min-w-[240px]">
+                        <div class="relative flex-1 min-w-[180px] max-w-xs">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-gray-400"></i>
+                            <input type="text" id="searchInput" placeholder="Tìm tên, mã túi..." class="w-full pl-9 pr-4 py-2 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
+                        </div>
+                        <select id="filterGroup" onchange="app.changeGroupFilter(this.value)" class="border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500 bg-white text-sm font-medium text-gray-700">
+                            <option value="ALL">Tất cả mục</option>
+                        </select>
+                        <button type="button" onclick="app.openGroupModal()" class="px-3 py-2 bg-amber-500 text-white rounded-lg text-sm font-medium hover:bg-amber-600 transition-colors shadow-sm whitespace-nowrap">
+                            <i class="fa-solid fa-folder-plus mr-1"></i> Quản lý mục
+                        </button>
                     </div>
                     <div class="flex items-center gap-2 text-sm">
                         <label class="text-gray-600 font-medium hidden sm:block">Hiển thị:</label>
@@ -180,7 +188,12 @@
                         <input type="text" id="bagName" required class="w-full px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500" placeholder="Nhập tên túi...">
                     </div>
                 </div>
-                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Thuộc mục (Gom nhóm)</label>
+                    <select id="bagGroup" class="w-full px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+                        <option value="">-- Không thuộc mục nào --</option>
+                    </select>
+                </div>
                 <!-- Dynamic Fields (Môn học / Lịch trình) -->
                 <div id="dynamicFields" class="p-4 bg-blue-50/50 rounded-lg border border-blue-100 space-y-4">
                     <div id="subjectInfoFields" class="space-y-3">
@@ -357,6 +370,22 @@
             </div>
         </div>
     </div>
+    <!-- Modal Quản lý Mục (Gom nhiều túi) -->
+    <div id="groupModal" class="fixed inset-0 bg-black/60 z-[80] hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-2xl p-5 w-full max-w-md flex flex-col max-h-[85vh]">
+            <div class="flex justify-between items-center mb-4 border-b pb-2 shrink-0">
+                <h4 class="font-bold text-lg text-gray-800"><i class="fa-solid fa-folder-tree text-amber-500 mr-2"></i>Quản lý Mục gom túi</h4>
+                <button onclick="app.closeGroupModal()" class="text-gray-400 hover:text-gray-800 bg-gray-100 rounded-full w-8 h-8 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form class="flex gap-2 mb-4 shrink-0" onsubmit="app.addGroup(); return false;">
+                <input type="text" id="newGroupName" required class="flex-1 border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-amber-500 text-sm" placeholder="Nhập tên mục mới (VD: Học kỳ 251, Đồ án)...">
+                <button type="submit" class="px-4 py-2 bg-amber-500 text-white rounded-lg text-sm font-medium hover:bg-amber-600 shadow-sm whitespace-nowrap"><i class="fa-solid fa-plus"></i> Tạo</button>
+            </form>
+            <div id="groupListContainer" class="overflow-y-auto space-y-2 flex-1 pr-1">
+                <!-- Danh sách mục render bằng JS -->
+            </div>
+        </div>
+    </div>
     <!-- Firebase Script -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
@@ -365,6 +394,8 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
         class ClearbagApp {
             constructor() {
                 this.bags = [];
+                this.groups = [];
+                this.selectedGroup = 'ALL';
                 this.search = '';
                 this.currentSchedules = []; 
                 this.currentScheduleIndex = 0;
@@ -383,7 +414,7 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                 const fbApp = initializeApp(firebaseConfig);
                 this.db = getDatabase(fbApp);
                 this.bagsRef = ref(this.db, 'clearbags');
-
+                this.groupsRef = ref(this.db, 'clearbag_groups');
                 this.init();
             }
 
@@ -399,6 +430,19 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                     this.updateSemesterFilter(); 
                     if (this.currentBagDetailsId && !document.getElementById('bagDetailsModal').classList.contains('hidden')) {
                         this.renderDocuments();
+                    }
+                });
+                onValue(this.groupsRef, (snapshot) => {
+                    this.groups = [];
+                    if (snapshot.exists()) {
+                        snapshot.forEach((child) => {
+                            this.groups.push({ id: child.key, ...child.val() });
+                        });
+                    }
+                    this.updateGroupDropdowns();
+                    this.render();
+                    if (!document.getElementById('groupModal').classList.contains('hidden')) {
+                        this.renderGroupsModal();
                     }
                 });
 
@@ -577,6 +621,107 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                 this.currentPage++;
                 this.render();
             }
+            // --- QUẢN LÝ MỤC (GOM TÚI) ---
+            openGroupModal() {
+                this.renderGroupsModal();
+                document.getElementById('groupModal').classList.remove('hidden');
+                setTimeout(() => document.getElementById('newGroupName').focus(), 100);
+            }
+
+            closeGroupModal() {
+                document.getElementById('groupModal').classList.add('hidden');
+                document.getElementById('newGroupName').value = '';
+            }
+
+            renderGroupsModal() {
+                const container = document.getElementById('groupListContainer');
+                if (this.groups.length === 0) {
+                    container.innerHTML = `<p class="text-sm text-gray-500 italic text-center py-6">Chưa có mục nào. Hãy tạo mục mới ở trên.</p>`;
+                    return;
+                }
+                container.innerHTML = this.groups.map(g => {
+                    const count = this.bags.filter(b => b.groupId === g.id).length;
+                    return `
+                        <div class="flex items-center justify-between p-2.5 bg-gray-50 border rounded-lg">
+                            <div>
+                                <div class="font-bold text-gray-800 text-sm"><i class="fa-solid fa-folder text-amber-500 mr-1.5"></i>${g.name}</div>
+                                <div class="text-xs text-gray-500">${count} túi đang gom trong mục này</div>
+                            </div>
+                            <button onclick="app.deleteGroup('${g.id}')" class="text-red-500 hover:bg-red-50 p-1.5 rounded" title="Xóa mục"><i class="fa-solid fa-trash-can"></i></button>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            async addGroup() {
+                const input = document.getElementById('newGroupName');
+                const name = input.value.trim();
+                if (!name) return;
+                const id = 'GRP-' + Date.now();
+                await set(ref(this.db, 'clearbag_groups/' + id), { name });
+                input.value = '';
+            }
+
+            async deleteGroup(groupId) {
+                if (!confirm('Xóa mục này? (Các túi bên trong vẫn giữ nguyên, chỉ bỏ gán mục)')) return;
+                await remove(ref(this.db, 'clearbag_groups/' + groupId));
+                const affected = this.bags.filter(b => b.groupId === groupId);
+                for (let b of affected) {
+                    await remove(ref(this.db, `clearbags/${b.id}/groupId`));
+                }
+                if (this.selectedGroup === groupId) this.selectedGroup = 'ALL';
+            }
+
+            updateGroupDropdowns() {
+                const filterEl = document.getElementById('filterGroup');
+                const formEl = document.getElementById('bagGroup');
+                const currentFilter = this.selectedGroup;
+                const currentFormVal = formEl ? formEl.value : '';
+
+                if (filterEl) {
+                    filterEl.innerHTML = `<option value="ALL">Tất cả mục (${this.bags.length})</option>` +
+                        `<option value="NONE">Chưa phân mục</option>` +
+                        this.groups.map(g => {
+                            const c = this.bags.filter(b => b.groupId === g.id).length;
+                            return `<option value="${g.id}">📁 ${g.name} (${c})</option>`;
+                        }).join('');
+                    filterEl.value = currentFilter;
+                }
+                if (formEl) {
+                    formEl.innerHTML = `<option value="">-- Không thuộc mục nào --</option>` +
+                        this.groups.map(g => `<option value="${g.id}">${g.name}</option>`).join('');
+                    formEl.value = currentFormVal;
+                }
+            }
+
+            changeGroupFilter(val) {
+                this.selectedGroup = val;
+                this.currentPage = 1;
+                this.render();
+            }
+
+            // --- ĐÓNG GÓI & XÓA TÚI ---
+            async togglePackBag(id) {
+                const bag = this.bags.find(b => b.id === id);
+                if (!bag) return;
+
+                if (bag.packed) {
+                    if (!confirm(`Mở gói túi "${bag.name}" để cho phép chỉnh sửa tài liệu trở lại?`)) return;
+                    await set(ref(this.db, `clearbags/${id}/packed`), false);
+                    await remove(ref(this.db, `clearbags/${id}/packedDate`));
+                } else {
+                    const now = new Date();
+                    const dateStr = `${now.getDate().toString().padStart(2,'0')}/${(now.getMonth()+1).toString().padStart(2,'0')}/${now.getFullYear()}`;
+                    if (!confirm(`Xác nhận ĐÓNG GÓI túi "${bag.name}" vào ngày ${dateStr}?\n\nSau khi đóng gói sẽ KHÔNG thể thêm tài liệu hay in nhãn tài liệu (chỉ in được nhãn của túi).`)) return;
+                    await set(ref(this.db, `clearbags/${id}/packed`), true);
+                    await set(ref(this.db, `clearbags/${id}/packedDate`), dateStr);
+                }
+            }
+
+            async deleteBag(id) {
+                if (!confirm('Bạn có chắc chắn muốn xóa túi này?')) return;
+                await remove(ref(this.db, 'clearbags/' + id));
+            }
 
             render() {
                 const tbody = document.getElementById('tableBody');
@@ -587,10 +732,14 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                 document.getElementById('stat-value').innerText = "N/A";
                 this.renderTomorrowList();
 
-                // 1. Lọc dữ liệu theo search
-                const filteredBags = this.bags.filter(bag => 
-                    bag.name.toLowerCase().includes(this.search) || bag.code.toLowerCase().includes(this.search)
-                );
+                // 1. Lọc dữ liệu theo search và mục
+                const filteredBags = this.bags.filter(bag => {
+                    const matchSearch = bag.name.toLowerCase().includes(this.search) || bag.code.toLowerCase().includes(this.search);
+                    const matchGroup = this.selectedGroup === 'ALL'
+                        ? true
+                        : (this.selectedGroup === 'NONE' ? !bag.groupId : bag.groupId === this.selectedGroup);
+                    return matchSearch && matchGroup;
+                });
 
                 // 2. Xử lý phân trang
                 const totalItems = filteredBags.length;
@@ -654,14 +803,25 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                         }
                     }
 
+                    const groupObj = this.groups.find(g => g.id === bag.groupId);
+                    const groupBadge = groupObj ? `<div class="mt-1"><span class="bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded text-[10px] font-bold"><i class="fa-solid fa-folder mr-1"></i>${groupObj.name}</span></div>` : '';
+                    const packedBadge = bag.packed ? `<div class="mt-1"><span class="bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded text-[10px] font-bold border border-emerald-200"><i class="fa-solid fa-box-archive mr-1"></i>Đã đóng gói: ${bag.packedDate || ''}</span></div>` : '';
+                    const packBtn = bag.packed
+                        ? `<button onclick="app.togglePackBag('${bag.id}')" class="text-amber-600 bg-amber-50 hover:bg-amber-100 p-1.5 md:px-2 md:py-1 rounded mx-0.5" title="Mở gói túi"><i class="fa-solid fa-lock-open"></i></button>`
+                        : `<button onclick="app.togglePackBag('${bag.id}')" class="text-purple-600 bg-purple-50 hover:bg-purple-100 p-1.5 md:px-2 md:py-1 rounded mx-0.5" title="Đóng gói túi"><i class="fa-solid fa-box-archive"></i></button>`;
+
                     tbody.innerHTML += `
                         <tr class="hover:bg-gray-50 border-b">
                             <td class="px-4 md:px-6 py-3 font-semibold text-blue-600 align-top">${displayCode}</td>
                             <td class="px-4 md:px-6 py-3 align-top whitespace-nowrap">${typeLabel}</td>
-                            <td class="px-4 md:px-6 py-3 align-top font-bold text-blue-700 truncate max-w-[150px] md:max-w-none cursor-pointer hover:underline" title="Bấm để xem chi tiết tài liệu" onclick="app.openBagDetails('${bag.id}')">${displayName}</td>
+                            <td class="px-4 md:px-6 py-3 align-top">
+                                <div class="font-bold text-blue-700 truncate max-w-[150px] md:max-w-none cursor-pointer hover:underline" title="Bấm để xem chi tiết tài liệu" onclick="app.openBagDetails('${bag.id}')">${displayName}</div>
+                                ${groupBadge}${packedBadge}
+                            </td>
                             <td class="px-4 md:px-6 py-3 align-top min-w-[200px] hidden sm:table-cell">${extraInfo}</td>
                             <td class="px-4 md:px-6 py-3 text-center align-top whitespace-nowrap">
-                                <button onclick="app.openPrintModal('${bag.id}')" class="text-green-600 bg-green-50 hover:bg-green-100 p-1.5 md:px-2 md:py-1 rounded mx-0.5" title="In nhãn"><i class="fa-solid fa-print"></i></button>
+                                ${packBtn}
+                                <button onclick="app.openPrintModal('${bag.id}')" class="text-green-600 bg-green-50 hover:bg-green-100 p-1.5 md:px-2 md:py-1 rounded mx-0.5" title="In nhãn túi"><i class="fa-solid fa-print"></i></button>
                                 <button onclick="app.editBag('${bag.id}')" class="text-blue-500 mx-0.5 md:mx-1 p-1.5" title="Sửa"><i class="fa-solid fa-pen"></i></button>
                                 <button onclick="app.deleteBag('${bag.id}')" class="text-red-500 mx-0.5 md:mx-1 p-1.5" title="Xóa"><i class="fa-solid fa-trash"></i></button>
                             </td>
@@ -849,6 +1009,7 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                 document.getElementById('bagForm').reset();
                 document.getElementById('bagId').value = '';
                 document.getElementById('bagCode').value = this.generateRandomCode();
+                document.getElementById('bagGroup').value = '';
                 document.getElementById('hasDocSchedule').checked = false;
                 document.getElementById('hasSubSubject').checked = false;
                 document.getElementById('subSubjectCode').value = '';
@@ -872,6 +1033,7 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                     document.getElementById('bagCode').value = bag.code;
                     document.getElementById('bagType').value = bag.type || 'tai_lieu';
                     document.getElementById('bagName').value = bag.name;
+                    document.getElementById('bagGroup').value = bag.groupId || '';
                     
                     if (bag.type === 'mon_hoc') {
                         document.getElementById('subjectCode').value = bag.subjectCode || '';
@@ -904,7 +1066,8 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                 let dataToSave = {
                     code: codeInput,
                     type: typeInput,
-                    name: nameInput
+                    name: nameInput,
+                    groupId: document.getElementById('bagGroup').value || ''
                 };
 
                 if (typeInput === 'tai_lieu') {
@@ -951,6 +1114,15 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                 }
 
                 const key = idInput || codeInput;
+                const existingBag = this.bags.find(b => b.id === key);
+                if (existingBag) {
+                    if (existingBag.documents) dataToSave.documents = existingBag.documents;
+                    if (existingBag.prepares) dataToSave.prepares = existingBag.prepares;
+                    if (existingBag.packed) {
+                        dataToSave.packed = existingBag.packed;
+                        dataToSave.packedDate = existingBag.packedDate || '';
+                    }
+                }
                 await set(ref(this.db, 'clearbags/' + key), dataToSave);
                 this.closeModal();
             }
@@ -1362,6 +1534,15 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
             renderDocuments() {
                 const bag = this.bags.find(b => b.id === this.currentBagDetailsId);
                 const tbody = document.getElementById('docsTableBody');
+                const addForm = document.querySelector('#bagDetailsModal form');
+                const titleEl = document.getElementById('bagDetailsTitle');
+                if (bag && bag.packed) {
+                    addForm.classList.add('hidden');
+                    titleEl.innerHTML = `<i class="fa-solid fa-box-archive text-emerald-600 mr-2"></i>${bag.name} <span class="text-xs bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded ml-1">Đã đóng gói: ${bag.packedDate || ''}</span>`;
+                } else if (bag) {
+                    addForm.classList.remove('hidden');
+                    titleEl.innerHTML = `<i class="fa-solid fa-folder-open text-blue-500 mr-2"></i>Nội dung: ${bag.name}`;
+                }
                 if (!bag || !bag.documents || bag.documents.length === 0) {
                     tbody.innerHTML = `<tr><td colspan="7" class="text-center py-8 text-gray-500 italic">Túi trống. Chưa có tài liệu nào.</td></tr>`;
                     document.querySelector('#bagDetailsModal thead').innerHTML = `
@@ -1399,13 +1580,22 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                         <td class="px-3 py-3 text-blue-600 font-mono text-xs font-bold">${doc.code}</td>
                         <td class="px-3 py-3 text-gray-500 text-xs">${doc.dateAdded}</td>
                         <td class="px-3 py-3 text-center">
-                            <button onclick="app.printDocument('${doc.id}')" class="text-blue-600 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded" title="In nhãn tài liệu"><i class="fa-solid fa-print"></i></button>
+                            ${bag.packed
+                                ? `<button disabled class="text-gray-400 bg-gray-100 px-3 py-1.5 rounded cursor-not-allowed" title="Túi đã đóng gói - Không thể in nhãn tài liệu"><i class="fa-solid fa-lock"></i></button>`
+                                : `<button onclick="app.printDocument('${doc.id}')" class="text-blue-600 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded" title="In nhãn tài liệu"><i class="fa-solid fa-print"></i></button>`
+                            }
                         </td>
                         <td class="px-3 py-3 text-center">
-                            <button onclick="app.prepareMoveDocument('${doc.id}')" class="text-orange-500 hover:text-orange-700 hover:bg-orange-50 p-1.5 rounded transition-colors" title="Chuyển sang túi khác"><i class="fa-solid fa-right-from-bracket"></i></button>
+                            ${bag.packed
+                                ? `<span class="text-gray-300">-</span>`
+                                : `<button onclick="app.prepareMoveDocument('${doc.id}')" class="text-orange-500 hover:text-orange-700 hover:bg-orange-50 p-1.5 rounded transition-colors" title="Chuyển sang túi khác"><i class="fa-solid fa-right-from-bracket"></i></button>`
+                            }
                         </td>
                         <td class="px-3 py-3 text-center">
-                            <button onclick="app.deleteDocument('${doc.id}')" class="text-red-400 hover:text-red-600 hover:bg-red-50 p-1.5 rounded transition-colors"><i class="fa-solid fa-trash-can"></i></button>
+                            ${bag.packed
+                                ? `<span class="text-gray-300">-</span>`
+                                : `<button onclick="app.deleteDocument('${doc.id}')" class="text-red-400 hover:text-red-600 hover:bg-red-50 p-1.5 rounded transition-colors"><i class="fa-solid fa-trash-can"></i></button>`
+                            }
                         </td>
                     </tr>
                 `}).join('');
@@ -1418,6 +1608,7 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                 const name = input.value.trim();
                 const lesson = hasLesson ? lessonInput.value.trim() : '';
                 if (!name) return;
+                if (bag.packed) return alert("Túi đã đóng gói, không thể thêm tài liệu!");
 
                 const bag = this.bags.find(b => b.id === this.currentBagDetailsId);
                 if (!bag) return;
@@ -1510,6 +1701,7 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                 const bag = this.bags.find(b => b.id === this.currentBagDetailsId);
                 const doc = bag.documents.find(d => d.id === docId);
                 if (!bag || !doc) return;
+                if (bag.packed) return alert("Túi đã đóng gói, không thể in nhãn tài liệu!");
 
                 const now = new Date();
                 const timeStr = `${now.getDate().toString().padStart(2,'0')}/${(now.getMonth()+1).toString().padStart(2,'0')} ${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}`;
