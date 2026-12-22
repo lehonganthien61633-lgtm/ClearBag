@@ -102,21 +102,22 @@
             </div>
             <!-- Clearbags View -->
             <div id="view-clearbags" class="hidden bg-white rounded-xl shadow-sm border border-gray-200 flex-col relative h-[calc(100vh-140px)]">
-                <!-- Thanh tìm kiếm và bộ lọc (Cố định ở trên) -->
+                <!-- Thanh công cụ phía trên -->
                 <div class="p-4 border-b border-gray-200 bg-gray-50 flex flex-wrap gap-3 justify-between items-center shrink-0 w-full z-20">
                     <div class="flex flex-wrap gap-2 items-center flex-1 min-w-[240px]">
-                        <div class="relative flex-1 min-w-[180px] max-w-xs">
+                        <button type="button" id="btnBackToFolders" onclick="app.backToFolders()" class="hidden px-3 py-2 bg-slate-700 text-white rounded-lg text-sm font-medium hover:bg-slate-800 transition-colors shadow-sm whitespace-nowrap">
+                            <i class="fa-solid fa-arrow-left mr-1"></i> Thư mục
+                        </button>
+                        <span id="currentFolderTitle" class="hidden font-bold text-gray-800 text-base px-2"></span>
+                        <div id="searchBoxWrapper" class="hidden relative flex-1 min-w-[180px] max-w-xs">
                             <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-gray-400"></i>
                             <input type="text" id="searchInput" placeholder="Tìm tên, mã túi..." class="w-full pl-9 pr-4 py-2 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
                         </div>
-                        <select id="filterGroup" onchange="app.changeGroupFilter(this.value)" class="border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500 bg-white text-sm font-medium text-gray-700">
-                            <option value="ALL">Tất cả mục</option>
-                        </select>
                         <button type="button" onclick="app.openGroupModal()" class="px-3 py-2 bg-amber-500 text-white rounded-lg text-sm font-medium hover:bg-amber-600 transition-colors shadow-sm whitespace-nowrap">
-                            <i class="fa-solid fa-folder-plus mr-1"></i> Quản lý mục
+                            <i class="fa-solid fa-folder-plus mr-1"></i> Quản lý thư mục
                         </button>
                     </div>
-                    <div class="flex items-center gap-2 text-sm">
+                    <div id="pageSizeWrapper" class="hidden items-center gap-2 text-sm">
                         <label class="text-gray-600 font-medium hidden sm:block">Hiển thị:</label>
                         <select id="pageSize" onchange="app.changePageSize(this.value)" class="border border-gray-300 rounded-lg px-2 py-2 outline-none focus:ring-2 focus:ring-blue-500 bg-white">
                             <option value="5">5 dòng</option>
@@ -126,6 +127,37 @@
                         </select>
                     </div>
                 </div>
+
+                <!-- Chế độ 1: Lưới các thư mục -->
+                <div id="folderGridContainer" class="p-4 md:p-6 overflow-y-auto flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 content-start">
+                    <!-- Thư mục render bằng JS -->
+                </div>
+
+                <!-- Chế độ 2: Bảng danh sách túi bên trong thư mục -->
+                <div id="bagTableWrapper" class="hidden overflow-y-auto flex-1 bg-white relative">
+                    <table class="w-full text-left whitespace-nowrap md:whitespace-normal">
+                        <thead class="bg-gray-100 text-gray-600 text-xs md:text-sm uppercase tracking-wider sticky top-0 z-10 shadow-sm border-b">
+                            <tr>
+                                <th class="px-4 md:px-6 py-3 font-medium">Mã</th>
+                                <th class="px-4 md:px-6 py-3 font-medium">Loại</th>
+                                <th class="px-4 md:px-6 py-3 font-medium">Tên túi</th>
+                                <th class="px-4 md:px-6 py-3 font-medium hidden sm:table-cell">Thông tin Môn học</th>
+                                <th class="px-4 md:px-6 py-3 font-medium text-center">Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tableBody" class="divide-y divide-gray-100 bg-white text-sm"></tbody>
+                    </table>
+                </div>
+
+                <!-- Chân trang phân trang -->
+                <div id="bagPagination" class="hidden p-3 border-t border-gray-200 bg-gray-50 flex justify-between items-center text-sm shrink-0">
+                    <span id="pageInfo" class="text-gray-600 font-medium">Đang tải...</span>
+                    <div class="flex gap-2">
+                        <button onclick="app.prevPage()" id="btnPrev" class="w-8 h-8 flex items-center justify-center bg-white border border-gray-300 rounded hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm transition-colors"><i class="fa-solid fa-chevron-left"></i></button>
+                        <button onclick="app.nextPage()" id="btnNext" class="w-8 h-8 flex items-center justify-center bg-white border border-gray-300 rounded hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm transition-colors"><i class="fa-solid fa-chevron-right"></i></button>
+                    </div>
+                </div>
+            </div>
                 
                 <!-- Vùng chứa bảng cuộn độc lập -->
                 <div class="overflow-y-auto flex-1 bg-white relative">
@@ -420,7 +452,7 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
             constructor() {
                 this.bags = [];
                 this.groups = [];
-                this.selectedGroup = 'ALL';
+                this.selectedGroup = null;
                 this.search = '';
                 this.currentSchedules = []; 
                 this.currentScheduleIndex = 0;
@@ -697,32 +729,68 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                 if (this.selectedGroup === groupId) this.selectedGroup = 'ALL';
             }
 
-            updateGroupDropdowns() {
-                const filterEl = document.getElementById('filterGroup');
-                const formEl = document.getElementById('bagGroup');
-                const currentFilter = this.selectedGroup;
-                const currentFormVal = formEl ? formEl.value : '';
-
-                if (filterEl) {
-                    filterEl.innerHTML = `<option value="ALL">Tất cả mục (${this.bags.length})</option>` +
-                        `<option value="NONE">Chưa phân mục</option>` +
-                        this.groups.map(g => {
-                            const c = this.bags.filter(b => b.groupId === g.id).length;
-                            return `<option value="${g.id}">📁 ${g.name} (${c})</option>`;
-                        }).join('');
-                    filterEl.value = currentFilter;
-                }
-                if (formEl) {
-                    formEl.innerHTML = `<option value="">-- Không thuộc mục nào --</option>` +
-                        this.groups.map(g => `<option value="${g.id}">${g.name}</option>`).join('');
-                    formEl.value = currentFormVal;
-                }
+            getSystemFolders() {
+                return [
+                    { id: 'CHUA_XAC_DINH', name: 'Chưa xác định', icon: 'fa-folder-open', color: 'text-gray-500', bg: 'bg-gray-100' },
+                    { id: 'SYS_GIAY_IN_LOI', name: 'Túi đựng giấy in lỗi', icon: 'fa-print', color: 'text-amber-600', bg: 'bg-amber-50' },
+                    { id: 'SYS_LUU_TRU_TH', name: 'Túi lưu trữ tổng hợp', icon: 'fa-boxes-stacked', color: 'text-emerald-600', bg: 'bg-emerald-50' }
+                ];
             }
 
-            changeGroupFilter(val) {
-                this.selectedGroup = val;
+            updateGroupDropdowns() {
+                const formEl = document.getElementById('bagGroup');
+                if (!formEl) return;
+                const currentFormVal = formEl.value || 'CHUA_XAC_DINH';
+                formEl.innerHTML = `<option value="CHUA_XAC_DINH">Chưa xác định</option>` +
+                    `<option value="SYS_GIAY_IN_LOI">Túi đựng giấy in lỗi</option>` +
+                    `<option value="SYS_LUU_TRU_TH">Túi lưu trữ tổng hợp</option>` +
+                    this.groups.map(g => `<option value="${g.id}">${g.name}</option>`).join('');
+                formEl.value = currentFormVal;
+            }
+
+            openFolder(groupId) {
+                this.selectedGroup = groupId;
+                this.search = '';
+                document.getElementById('searchInput').value = '';
                 this.currentPage = 1;
                 this.render();
+            }
+
+            backToFolders() {
+                this.selectedGroup = null;
+                this.search = '';
+                document.getElementById('searchInput').value = '';
+                this.render();
+            }
+
+            renderFolderGrid() {
+                const container = document.getElementById('folderGridContainer');
+                if (!container) return;
+
+                const allFolders = [
+                    ...this.getSystemFolders(),
+                    ...this.groups.map(g => ({ id: g.id, name: g.name, icon: 'fa-folder', color: 'text-blue-500', bg: 'bg-blue-50' }))
+                ];
+
+                container.innerHTML = allFolders.map(f => {
+                    const count = this.bags.filter(b => {
+                        if (f.id === 'CHUA_XAC_DINH') return !b.groupId || b.groupId === 'CHUA_XAC_DINH';
+                        return b.groupId === f.id;
+                    }).length;
+
+                    return `
+                        <div onclick="app.openFolder('${f.id}')" class="cursor-pointer p-4 rounded-xl border border-gray-200 hover:border-blue-400 hover:shadow-md transition-all bg-white flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-xl ${f.bg} flex items-center justify-center shrink-0">
+                                <i class="fa-solid ${f.icon} ${f.color} text-2xl"></i>
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <div class="font-bold text-gray-800 truncate">${f.name}</div>
+                                <div class="text-xs text-gray-500 mt-0.5">${count} túi</div>
+                            </div>
+                            <i class="fa-solid fa-chevron-right text-gray-300"></i>
+                        </div>
+                    `;
+                }).join('');
             }
 
             // --- ĐÓNG GÓI & XÓA TÚI ---
@@ -734,13 +802,13 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                     if (!confirm(`Mở gói túi "${bag.name}" để cho phép chỉnh sửa tài liệu trở lại?`)) return;
                     await set(ref(this.db, `clearbags/${id}/packed`), false);
                     await remove(ref(this.db, `clearbags/${id}/packedDate`));
-                    setTimeout(() => this.openPrintModal(id), 300);
                 } else {
                     const now = new Date();
                     const dateStr = `${now.getDate().toString().padStart(2,'0')}/${(now.getMonth()+1).toString().padStart(2,'0')}/${now.getFullYear()}`;
                     if (!confirm(`Xác nhận ĐÓNG GÓI túi "${bag.name}" vào ngày ${dateStr}?\n\nSau khi đóng gói sẽ KHÔNG thể thêm tài liệu hay in nhãn tài liệu (chỉ in được nhãn của túi).`)) return;
                     await set(ref(this.db, `clearbags/${id}/packed`), true);
                     await set(ref(this.db, `clearbags/${id}/packedDate`), dateStr);
+                    setTimeout(() => this.openPrintModal(id), 300);
                 }
             }
 
@@ -750,23 +818,57 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
             }
 
             render() {
-                const tbody = document.getElementById('tableBody');
-                tbody.innerHTML = '';
-                
                 // Cập nhật Dashboard
                 document.getElementById('stat-total').innerText = this.bags.length;
-                this.renderTodayList()
+                this.renderTodayList();
                 this.renderTomorrowList();
 
-                // 1. Lọc dữ liệu theo search và mục
+                const folderGrid = document.getElementById('folderGridContainer');
+                const bagTable = document.getElementById('bagTableWrapper');
+                const bagPagination = document.getElementById('bagPagination');
+                const btnBack = document.getElementById('btnBackToFolders');
+                const folderTitle = document.getElementById('currentFolderTitle');
+                const searchWrap = document.getElementById('searchBoxWrapper');
+                const pageSizeWrap = document.getElementById('pageSizeWrapper');
+
+                // Nếu chưa chọn thư mục -> Hiện lưới thư mục
+                if (!this.selectedGroup) {
+                    folderGrid.classList.remove('hidden');
+                    bagTable.classList.add('hidden');
+                    bagPagination.classList.add('hidden');
+                    btnBack.classList.add('hidden');
+                    folderTitle.classList.add('hidden');
+                    searchWrap.classList.add('hidden');
+                    pageSizeWrap.classList.add('hidden');
+                    this.renderFolderGrid();
+                    return;
+                }
+
+                // Đã bấm vào 1 thư mục -> Hiện danh sách túi bên trong
+                folderGrid.classList.add('hidden');
+                bagTable.classList.remove('hidden');
+                bagPagination.classList.remove('hidden');
+                btnBack.classList.remove('hidden');
+                folderTitle.classList.remove('hidden');
+                searchWrap.classList.remove('hidden');
+                pageSizeWrap.classList.remove('hidden');
+                pageSizeWrap.classList.add('flex');
+
+                const sysF = this.getSystemFolders().find(f => f.id === this.selectedGroup);
+                const customF = this.groups.find(g => g.id === this.selectedGroup);
+                folderTitle.innerText = sysF ? sysF.name : (customF ? customF.name : 'Thư mục');
+
+                const tbody = document.getElementById('tableBody');
+                tbody.innerHTML = '';
+
+                // 1. Lọc dữ liệu theo thư mục đang mở và từ khóa tìm kiếm
                 const filteredBags = this.bags.filter(bag => {
                     const matchSearch = bag.name.toLowerCase().includes(this.search) || bag.code.toLowerCase().includes(this.search);
-                    const matchGroup = this.selectedGroup === 'ALL'
-                        ? true
-                        : (this.selectedGroup === 'NONE' ? !bag.groupId : bag.groupId === this.selectedGroup);
+                    const matchGroup = this.selectedGroup === 'CHUA_XAC_DINH'
+                        ? (!bag.groupId || bag.groupId === 'CHUA_XAC_DINH')
+                        : bag.groupId === this.selectedGroup;
                     return matchSearch && matchGroup;
                 });
-
                 // 2. Xử lý phân trang
                 const totalItems = filteredBags.length;
                 const totalPages = Math.ceil(totalItems / this.itemsPerPage) || 1;
@@ -1502,7 +1604,7 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                 this.currentSpecialPrint = null;
             }
 
-            executePrint() {
+            async executePrint() {
                 const size = document.getElementById('printSize').value;
                 const [w, h] = size.split('x');
                 const printOnlyQR = document.getElementById('printOnlyQR').checked;
@@ -1510,16 +1612,30 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                 const safeH = parseInt(h) - 2;
 
                 let bag = null;
-                if (this.currentSpecialPrint === 'GIAY_IN_LOI') {
-                    bag = { code: 'CB-GIAY-IN-LOI', type: 'special', name: 'TÚI ĐỰNG GIẤY IN LỖI' };
-                } else if (this.currentSpecialPrint === 'LUU_TRU_TH') {
-                    bag = { code: 'CB-LUU-TRU-TH', type: 'special', name: 'TÚI LƯU TRỮ TỔNG HỢP' };
+                if (this.currentSpecialPrint === 'GIAY_IN_LOI' || this.currentSpecialPrint === 'LUU_TRU_TH') {
+                    const isErrorPaper = this.currentSpecialPrint === 'GIAY_IN_LOI';
+                    const newCode = this.generateRandomCode();
+                    const now = new Date();
+                    const dateStr = `${now.getDate().toString().padStart(2,'0')}/${(now.getMonth()+1).toString().padStart(2,'0')}/${now.getFullYear()}`;
+
+                    bag = {
+                        code: newCode,
+                        type: 'tai_lieu',
+                        name: isErrorPaper ? `Túi đựng giấy in lỗi (${dateStr})` : `Túi lưu trữ tổng hợp (${dateStr})`,
+                        groupId: isErrorPaper ? 'SYS_GIAY_IN_LOI' : 'SYS_LUU_TRU_TH',
+                        schedules: [],
+                        packed: true,
+                        packedDate: dateStr,
+                        isSpecial: true
+                    };
+                    // Tự động lưu túi mới vào thư mục tương ứng trên Firebase
+                    await set(ref(this.db, 'clearbags/' + newCode), bag);
                 } else {
                     bag = this.bags.find(b => b.id === this.currentPrintId);
                 }
                 if (!bag) return;
 
-                const isSealLabel = bag.packed && document.getElementById('printLabelType').value === 'seal';
+                const isSealLabel = !bag.isSpecial && bag.packed && document.getElementById('printLabelType').value === 'seal';
                 const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(bag.code)}&margin=0`;
                 let content = '';
 
@@ -1535,42 +1651,44 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                     const timeStr = `${now.getDate().toString().padStart(2,'0')}/${(now.getMonth()+1).toString().padStart(2,'0')} ${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}`;
 
                     let infoHtml = '';
-                    if (bag.type === 'special') {
+                    if (bag.isSpecial) {
                         infoHtml = `
-                            <div style="font-weight:bold; font-size:6.5pt; margin-bottom: 1.5mm; border-bottom: 1px dashed #333; padding-bottom: 0.5mm; text-align: center;">TÚI ĐẶC BIỆT</div>
-                            <div style="font-weight:bold; font-size:7pt; margin-bottom: 1.5mm; line-height: 1.15; text-align: center;">${bag.name}</div>
-                            <div style="font-size:6pt; text-align: center;"><b>Mã:</b> <span style="font-family: monospace; font-weight:bold;">${bag.code}</span></div>
+                            <div style="font-weight:bold; font-size:5.5pt; margin-bottom: 1mm; border-bottom: 1px dashed #333; padding-bottom: 0.5mm; text-align: center; white-space: nowrap;">TÚI LƯU TRỮ</div>
+                            <div style="font-weight:bold; font-size:6pt; margin-bottom: 1mm; line-height: 1.25; text-align: center;">${bag.name}</div>
+                            <div style="font-size:5.5pt; text-align: center;"><b>Mã:</b> <span style="font-family: monospace; font-weight:bold;">${bag.code}</span></div>
                         `;
                     } else if (bag.type === 'tai_lieu') {
                         infoHtml = `
-                            <div style="font-weight:bold; font-size:6.5pt; margin-bottom: 1mm; border-bottom: 1px dashed #333; padding-bottom: 0.5mm; text-align: center;">${isSealLabel ? 'NIÊM PHONG TÀI LIỆU' : 'TÚI TÀI LIỆU'}</div>
-                            <div style="font-size:6pt; margin-bottom: 1mm; line-height: 1.1; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word;"><b>Tên:</b> ${bag.name}</div>
-                            <div style="font-size:6pt; margin-bottom: 1mm; line-height: 1.1;"><b>Mã:</b> <span style="font-family: monospace; font-weight:bold;">${bag.code}</span></div>
+                            <div style="font-weight:bold; font-size:5.2pt; margin-bottom: 0.8mm; border-bottom: 1px dashed #333; padding-bottom: 0.4mm; text-align: center; white-space: nowrap;">${isSealLabel ? 'NIÊM PHONG TÀI LIỆU' : 'TÚI TÀI LIỆU'}</div>
+                            <div style="font-size:5.5pt; margin-bottom: 0.8mm; line-height: 1.25; max-height: 2.6em; overflow: hidden; word-break: break-word;"><b>Tên:</b> ${bag.name}</div>
+                            <div style="font-size:5.5pt; margin-bottom: 0.6mm; line-height: 1.2;"><b>Mã:</b> <span style="font-family: monospace; font-weight:bold;">${bag.code}</span></div>
                         `;
                     } else {
                         let schStr = (bag.schedules || []).map(s => `${s.day} (${s.start.replace(':00', 'h')})`).join(', ');
                         const subCodeStr = bag.subSubjectCode ? `(+${bag.subSubjectCode})` : '';
                         infoHtml = `
-                            <div style="font-weight:bold; font-size:6.5pt; margin-bottom: 1mm; border-bottom: 1px dashed #333; padding-bottom: 0.5mm; text-align: center;">${isSealLabel ? 'NIÊM PHONG MÔN HỌC' : 'TÚI MÔN HỌC'}</div>
-                            <div style="font-size:6pt; margin-bottom: 0.8mm; line-height: 1.1; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word;"><b>MH:</b> ${bag.name}</div>
-                            <div style="font-size:6pt; margin-bottom: 0.8mm; line-height: 1.1;"><b>Mã:</b> <span style="font-family: monospace; font-weight:bold;">${bag.subjectCode}${subCodeStr}</span></div>
-                            ${!isSealLabel ? `<div style="font-size:5.5pt; margin-bottom: 0.8mm; line-height: 1.1; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word;"><b>Lịch:</b> ${schStr}</div>` : ''}
+                            <div style="font-weight:bold; font-size:5.2pt; margin-bottom: 0.8mm; border-bottom: 1px dashed #333; padding-bottom: 0.4mm; text-align: center; white-space: nowrap;">${isSealLabel ? 'NIÊM PHONG MÔN HỌC' : 'TÚI MÔN HỌC'}</div>
+                            <div style="font-size:5.5pt; margin-bottom: 0.8mm; line-height: 1.25; max-height: 2.6em; overflow: hidden; word-break: break-word;"><b>MH:</b> ${bag.name}</div>
+                            <div style="font-size:5.5pt; margin-bottom: 0.6mm; line-height: 1.2;"><b>Mã:</b> <span style="font-family: monospace; font-weight:bold;">${bag.subjectCode}${subCodeStr}</span></div>
+                            ${!isSealLabel ? `<div style="font-size:5pt; margin-bottom: 0.6mm; line-height: 1.2; max-height: 2.5em; overflow: hidden; word-break: break-word;"><b>Lịch:</b> ${schStr}</div>` : ''}
                         `;
                     }
 
                     const sealBanner = isSealLabel
-                        ? `<div style="border: 1px solid #000; text-align: center; font-size: 5.5pt; font-weight: bold; padding: 0.4mm; margin-top: 0.5mm;">ĐÃ NIÊM PHONG: ${bag.packedDate || timeStr.split(' ')[0]}</div>`
+                        ? `<div style="border: 1px solid #000; text-align: center; font-size: 4.6pt; font-weight: bold; padding: 0.4mm 0.5mm; margin-top: 0.5mm; white-space: nowrap;">NIÊM PHONG: ${bag.packedDate || timeStr.split(' ')[0]}</div>`
                         : '';
 
                     content = `
-                        <div style="display: flex; width: 100%; height: 100%; align-items: center; justify-content: space-between; ${isSealLabel ? 'border: 1.5px solid #000; padding: 1mm; box-sizing: border-box;' : ''}">
-                            <div style="width: 56%; height: 100%; display: flex; flex-direction: column; justify-content: center; padding-right: 1.5mm;">
-                                ${infoHtml}
-                                ${sealBanner}
-                                <div style="font-size:4.5pt; color: #555; margin-top: auto; font-style: italic;">In: ${timeStr}</div>
+                        <div style="display: flex; width: 100%; height: 100%; align-items: center; justify-content: space-between; ${isSealLabel ? 'border: 1.2px solid #000; padding: 1mm; box-sizing: border-box;' : ''}">
+                            <div style="width: 58%; height: 100%; display: flex; flex-direction: column; justify-content: space-between; padding-right: 1mm; box-sizing: border-box;">
+                                <div>
+                                    ${infoHtml}
+                                    ${sealBanner}
+                                </div>
+                                <div style="font-size:4.2pt; color: #555; font-style: italic; line-height: 1;">In: ${timeStr}</div>
                             </div>
                             <div style="width: 0px; height: 90%; border-left: 1px dashed #aaa;"></div>
-                            <div style="width: 41%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-left: 1.5mm;">
+                            <div style="width: 39%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-left: 1mm; box-sizing: border-box;">
                                 <img src="${qrApiUrl}" style="width: 100%; height: auto; max-height: 100%; object-fit: contain;">
                             </div>
                         </div>
@@ -1585,7 +1703,7 @@ import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/
                     <style>
                         @page { size: ${w}mm ${h}mm landscape; margin: 0 !important; }
                         html, body { margin: 0; padding: 0; width: ${w}mm; height: ${h}mm; background: #fff; overflow: hidden; display: flex; justify-content: center; align-items: center; }
-                        .label-container { width: ${safeW}mm; height: ${safeH}mm; box-sizing: border-box; padding: 1.5mm; font-family: 'Arial', sans-serif; display: flex; flex-direction: column; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+                        .label-container { width: ${safeW}mm; height: ${safeH}mm; box-sizing: border-box; padding: 1mm; font-family: 'Arial', sans-serif; display: flex; flex-direction: column; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
                     </style>
                     </head><body>
                         <div class="label-container">${content}</div>
